@@ -1,0 +1,109 @@
+x-extra_hosts-for-all: &x-extra_hosts-for-all
+  extra_hosts:
+    - "host.docker.internal:host-gateway"
+
+name: ymdownloadbot
+
+services:
+
+  app:
+
+    <<: *x-extra_hosts-for-all
+
+    build:
+      context: ../..
+      dockerfile: docker/dev/ymdownloadbot/Dockerfile
+      args:
+        # CERT_RENEWAL_ANY_VALUE="$(date +%s%N)" docker compose up -d --build --force-recreate app
+        CERT_RENEWAL_ANY_VALUE: ${CERT_RENEWAL_ANY_VALUE:-0}
+
+    restart: always
+
+    env_file:
+      - .env
+      - .env.local
+
+    # host:container
+    ports:
+      - "177:80"
+      - "444:443"
+
+    # порт внутри Docker-контейнера
+    expose:
+      - 80
+      - 443
+
+    volumes:
+      - ../../:/app/
+
+    depends_on:
+      db:
+        condition: service_healthy
+      rutracker-api:
+        condition: service_healthy
+
+  rutracker-api:
+
+    <<: *x-extra_hosts-for-all
+
+    build:
+      context: ../..
+      dockerfile: docker/dev/rutrackerapi/Dockerfile
+
+    restart: always
+
+    env_file:
+      - .env
+      - .env.local
+
+    environment:
+      NODE_ENV: dev
+      PORT: 3000
+
+    # порт внутри Docker-контейнера
+    expose:
+      - 3000
+
+    volumes:
+      - ../../src/rutrackerapi/:/app/
+      - ./rutrackerapi/volume/node_modules/:/app/node_modules/
+
+    healthcheck:
+      test: "node -e \"fetch('http://127.0.0.1:3000/').then(r => process.exit(r.status < 500 ? 0 : 1)).catch(() => process.exit(1))\""
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+
+  db:
+
+    <<: *x-extra_hosts-for-all
+
+    build:
+      context: ./db/
+      dockerfile: Dockerfile
+
+    restart: always
+
+    env_file:
+      - .env
+      - .env.local
+
+    # порт внутри Docker-контейнера
+    expose:
+      - ${POSTGRES_PORT}
+
+    volumes:
+      - ./db/volume/:/var/lib/postgresql/data
+
+    healthcheck:
+      test: "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+
+networks:
+  default:
+    driver: bridge

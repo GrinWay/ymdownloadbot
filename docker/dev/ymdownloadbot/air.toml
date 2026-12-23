@@ -1,0 +1,22 @@
+root = "/app"
+tmp_dir = "docker/dev/rutrackerapi/volume/tmp"
+
+[build]
+cmd = "cd /app/src/ymdownloadbot && go build -buildvcs=false -o /app/docker/dev/rutrackerapi/volume/tmp/ymdownloadbot ."
+
+entrypoint = [
+    "/app/docker/dev/rutrackerapi/volume/tmp/ymdownloadbot",
+]
+
+stop_on_error = true
+
+include_dir = [
+    "src/ymdownloadbot",
+]
+
+include_file = [
+    "src/ymdownloadbot/go.mod",
+]
+
+[misc]
+clean_on_exit = false
