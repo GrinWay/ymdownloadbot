@@ -1,11 +1,14 @@
 package webhook
 
 import (
+	"fmt"
 	"net/http"
+	"ymdownloadbot/env"
 )
 
 func Index(w http.ResponseWriter, r *http.Request) {
-	param := r.URL.Query().Get("page")
+	//dop := middleware.GetReqID(r.Context())
+	dop := fmt.Sprint(env.V.ENV)
 
-	_, _ = w.Write([]byte("ACCESSED WEBHOOK INDEX " + param))
+	_, _ = w.Write([]byte("ACCESSED WEBHOOK INDEX " + dop))
 }

@@ -10,6 +10,8 @@ services:
 
     <<: *x-extra_hosts-for-all
 
+    working_dir: /app/src/ymdownloadbot
+
     build:
       context: ../..
       dockerfile: docker/dev/ymdownloadbot/Dockerfile
@@ -17,21 +19,50 @@ services:
         # CERT_RENEWAL_ANY_VALUE="$(date +%s%N)" docker compose up -d --build --force-recreate app
         CERT_RENEWAL_ANY_VALUE: ${CERT_RENEWAL_ANY_VALUE:-0}
 
-    restart: always
+    # Запуск Go-приложения под управлением Delve
+    command:
+      - dlv
+      - --headless
+      - --listen=:40000
+      - --api-version=2
+      - --accept-multiclient
+      - --log
+      - --log-output=rpc,debugger
+      - debug
+      - --continue
+      - .
+
+    # Для разработки лучше не перезапускать приложение автоматически
+    # после ошибки: так проще исследовать причину остановки.
+    restart: "no"
 
     env_file:
-      - .env
-      - .env.local
+      - path: .env
+        required: true
+
+      - path: .env.local
+        required: true
 
     # host:container
     ports:
       - "177:80"
       - "444:443"
 
-    # порт внутри Docker-контейнера
+      # Delve доступен только с локальной машины
+      - "127.0.0.1:40000:40000"
+
+    # Порты внутри Docker-контейнера
     expose:
       - 80
       - 443
+
+    # Разрешения, необходимые Delve
+    cap_add:
+      - SYS_PTRACE
+
+    security_opt:
+      - seccomp:unconfined
+      - apparmor:unconfined
 
     volumes:
       - ../../:/app/
@@ -39,6 +70,7 @@ services:
     depends_on:
       db:
         condition: service_healthy
+
       rutracker-api:
         condition: service_healthy
 
@@ -53,14 +85,16 @@ services:
     restart: always
 
     env_file:
-      - .env
-      - .env.local
+      - path: .env
+        required: true
+
+      - path: .env.local
+        required: true
 
     environment:
       NODE_ENV: dev
       PORT: 3000
 
-    # порт внутри Docker-контейнера
     expose:
       - 3000
 
@@ -86,10 +120,12 @@ services:
     restart: always
 
     env_file:
-      - .env
-      - .env.local
+      - path: .env
+        required: true
 
-    # порт внутри Docker-контейнера
+      - path: .env.local
+        required: true
+
     expose:
       - ${POSTGRES_PORT}
 
@@ -102,7 +138,6 @@ services:
       timeout: 5s
       retries: 5
       start_period: 10s
-
 
 networks:
   default:
