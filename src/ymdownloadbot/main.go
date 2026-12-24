@@ -7,18 +7,19 @@ import (
 	"os"
 	"os/signal"
 	"runtime"
-	"ymdownloadbot/auth"
+	"ymdownloadbot/db"
 	"ymdownloadbot/env"
+	"ymdownloadbot/route/v1/asset"
 	"ymdownloadbot/route/v1/webhook"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
 )
 
-func runServer(ctx context.Context) {
+func runServer(rootCtx context.Context) {
 	router := chi.NewRouter()
 	registerMiddlewares(router)
-	registerRoutes(ctx, router)
+	mountRoutes(rootCtx, router)
 
 	// RUN http
 	go func() {
@@ -39,32 +40,28 @@ func runServer(ctx context.Context) {
 }
 
 func main() {
-	rootCtx, cancel := signal.NotifyContext(
+	defer db.Pool.Close()
+
+	rootCtx, rootCtxCancel := signal.NotifyContext(
 		context.Background(),
 		os.Kill,
 		os.Interrupt,
 	)
-	defer cancel()
+	defer rootCtxCancel()
 
 	runServer(rootCtx)
 }
 
-func registerRoutes(ctx context.Context, router *chi.Mux) {
-	// todo current for answers
-	router.Group(func(router chi.Router) {
-		router.Use(auth.Middleware(ctx))
+func mountRoutes(ctx context.Context, router *chi.Mux) {
+	router.Mount(
+		"/webhook",
+		webhook.Router(ctx),
+	)
 
-		router.Route("/webhook", func(r chi.Router) {
-			r.Get("/*", webhook.Index)
-		})
-	})
-
-	// todo current for login
-	//router.Group(func(router chi.Router) {
-	//	router.Route("/webhook", func(r chi.Router) {
-	//		r.Get("/*", webhook.Index)
-	//	})
-	//})
+	router.Mount(
+		"/asset",
+		asset.Router(ctx),
+	)
 }
 
 func registerMiddlewares(router *chi.Mux) {

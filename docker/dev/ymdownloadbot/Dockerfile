@@ -7,9 +7,12 @@ ENV PATH="/usr/local/bin:${PATH}"
 
 # Air — автоматическая перезагрузка приложения
 # Delve — Go debugger
+# Goose — управление миграциями PostgreSQL
 RUN GOBIN=/usr/local/bin go install github.com/air-verse/air@v1.67.4 \
     && GOBIN=/usr/local/bin go install github.com/go-delve/delve/cmd/dlv@v1.28.0 \
-    && dlv version
+    && GOBIN=/usr/local/bin go install github.com/pressly/goose/v3/cmd/goose@v3.26.0 \
+    && dlv version \
+    && goose -version
 
 # OpenSSL
 RUN apt-get update \
