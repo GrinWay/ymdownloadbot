@@ -25,6 +25,9 @@ RUN apt-get update \
 # Зависимости Go-проекта
 COPY ./src/ymdownloadbot/go.mod ./src/ymdownloadbot/go.sum ./
 
+# Копируем go.mod локальной библиотеки
+COPY --from=aicommon . /aicommon/
+
 RUN go mod download
 
 # Аргумент для инвалидации Docker cache сертификатов

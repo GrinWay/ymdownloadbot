@@ -20,7 +20,7 @@ func main() {
 
 	fmt.Println("Generated user ids:", userIDs)
 
-	tokenIDs, err := fixture.UserToken(*userTokenCount)
+	tokenIDs, err := fixture.UserLLMToken(*userTokenCount)
 	if err != nil {
 		log.Fatal(err)
 	}

@@ -23,29 +23,17 @@ func User(count int) ([]string, error) {
 
 	for i := 0; i < count; i++ {
 		vkUserID := int64(i + 1)
-		vkScreenName := fmt.Sprintf("Screen Name %s", f.fake.Name())
-		vkFirstName := fmt.Sprintf("First name %s", f.fake.Name())
-		vkLastName := fmt.Sprintf("Last name %s", f.fake.Name())
-		vkPhotoURL := f.fake.URL()
 
 		var userID string
 
 		err := tx.QueryRow(ctx, `
 			INSERT INTO "user" (
 				vk_user_id,
-				vk_screen_name,
-				vk_first_name,
-				vk_last_name,
-				vk_photo_url
 			)
 			VALUES ($1, $2, $3, $4, $5)
 			RETURNING id
 		`,
 			vkUserID,
-			vkScreenName,
-			vkFirstName,
-			vkLastName,
-			vkPhotoURL,
 		).Scan(&userID)
 
 		if err != nil {

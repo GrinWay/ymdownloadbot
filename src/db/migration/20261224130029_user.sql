@@ -5,10 +5,6 @@ CREATE TABLE "user"
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
 
     vk_user_id BIGINT NOT NULL UNIQUE,
-    vk_screen_name TEXT,
-    vk_first_name TEXT,
-    vk_last_name TEXT,
-    vk_photo_url TEXT,
 
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),

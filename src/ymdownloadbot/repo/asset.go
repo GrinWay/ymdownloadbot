@@ -7,7 +7,7 @@ func GetAsset(id string) (entity.Asset, error) {
 	return entity.Asset{}, nil
 }
 
-func GetAllAssetForUser(userId string) ([]entity.Asset, error) {
+func GetAllAssetsForUser(userId string) ([]entity.Asset, error) {
 	// todo current
 	return nil, nil
 }

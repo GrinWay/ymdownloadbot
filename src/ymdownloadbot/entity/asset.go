@@ -8,8 +8,11 @@ import (
 )
 
 type Asset struct {
-	ID     pgtype.UUID `db:"id"`
+	ID pgtype.UUID `db:"id"`
+
 	UserID pgtype.UUID `db:"user_id"`
+
+	TorrentId string `db:"torrent_id"`
 
 	Status  asset.StatusType `db:"status"`
 	AbsPath string           `db:"abs_path"`

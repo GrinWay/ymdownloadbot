@@ -3,7 +3,6 @@ package webhook
 import (
 	"context"
 	"net/http"
-	"ymdownloadbot/auth"
 
 	"github.com/go-chi/chi/v5"
 )
@@ -11,9 +10,7 @@ import (
 func Router(ctx context.Context) http.Handler {
 	router := chi.NewRouter()
 
-	router.Use(auth.Middleware(ctx))
-
-	router.Get("/", Index(ctx))
+	router.Post("/", Webhook(ctx))
 
 	return router
 }

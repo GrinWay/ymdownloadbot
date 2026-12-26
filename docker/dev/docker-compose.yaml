@@ -15,6 +15,10 @@ services:
     build:
       context: ../..
       dockerfile: docker/dev/ymdownloadbot/Dockerfile
+      additional_contexts:
+        # CHANGE ME
+        aicommon: /home/aero17xe5/MY/project/go/aicommon/
+
       args:
         # CERT_RENEWAL_ANY_VALUE="$(date +%s%N)" docker compose up -d --build --force-recreate app
         CERT_RENEWAL_ANY_VALUE: ${CERT_RENEWAL_ANY_VALUE:-0}
@@ -28,6 +32,7 @@ services:
       - --accept-multiclient
       - --log
       - --log-output=rpc,debugger
+      #- --build-flags=-tags=en
       - debug
       - --continue
       - .
@@ -64,6 +69,10 @@ services:
 
     volumes:
       - ../../:/app/
+      - ./ymdownloadbot/volume/pkg-mod/:/go/pkg/mod/
+      - ./ymdownloadbot/volume/tmp-go-build/:/root/.cache/go-build/
+      # TODO REMOVE
+      - /home/aero17xe5/MY/project/go/aicommon/:/aicommon
 
     depends_on:
       db:
@@ -117,6 +126,9 @@ services:
     env_file:
       - path: .env.local
         required: true
+
+    ports:
+      - "5432:5432"
 
     volumes:
       - ./db/volume/:/var/lib/postgresql/

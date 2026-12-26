@@ -6,11 +6,11 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-type UserToken struct {
+type UserLLMToken struct {
 	ID     pgtype.UUID `db:"id"`
 	UserID pgtype.UUID `db:"user_id"`
 
-	TokenHash []byte `db:"token_hash"`
+	TokenEncrypted []byte `db:"token_encrypted"`
 
 	CreatedAt time.Time `db:"created_at"`
 

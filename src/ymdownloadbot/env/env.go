@@ -18,16 +18,24 @@ type envs struct {
 	ThrottleBacklogTimeout time.Duration `env:"THROTTLE_BACKLOG_TIMEOUT,required"`
 	BacklogLimitMultiplier int           `env:"BACKLOG_LIMIT_MULTIPLIER,required"`
 
-	YmBotToken string `env:"YM_BOT_TOKEN,required"`
-	YmApiURI   string `env:"YM_API_URI,required"`
+	VkSecret           string  `env:"VK_SECRET,required"`
+	VkGroupId          int64   `env:"VK_GROUP_ID,required"`
+	VkConfirmationCode string  `env:"VK_CONFIRMATION_CODE,required"`
+	VkBotApiURL        url.URL `env:"VK_BOT_API_URL,required"`
+	VkApiVersion       string  `env:"VK_API_VERSION,required"`
+	VkAccessToken      string  `env:"VK_ACCESS_TOKEN,required"`
+
+	RutrackerLogin    string `env:"RUTRACKER_LOGIN,required"`
+	RutrackerPassword string `env:"RUTRACKER_PASSWORD,required"`
 
 	PostgresURL url.URL `env:"POSTGRES_URL,required"`
 
-	LLMApiURI      url.URL `env:"LLM_API_URI,required"`
-	LLMModel       string  `env:"LLM_MODEL,required"`
-	LLMIterations  int     `env:"LLM_ITERATIONS,required"`
-	LLMTemperature float32 `env:"LLM_TEMPERATURE,required"`
-	LLMSysPrompt   string  `env:"LLM_SYS_PROMPT,required"`
+	LLMSecureSecret string  `env:"LLM_SECURE_SECRET,required"`
+	LLMApiURI       url.URL `env:"LLM_API_URI,required"`
+	LLMModel        string  `env:"LLM_MODEL,required"`
+	LLMIterations   int     `env:"LLM_ITERATIONS,required"`
+	LLMTemperature  float32 `env:"LLM_TEMPERATURE,required"`
+	LLMSysPrompt    string  `env:"LLM_SYS_PROMPT,required"`
 }
 
 func init() {

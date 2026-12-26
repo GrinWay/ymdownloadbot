@@ -2,46 +2,44 @@ package repo
 
 import (
 	"context"
-	"time"
 	"ymdownloadbot/db"
-	"ymdownloadbot/entity"
-
-	"github.com/jackc/pgx/v5"
 )
 
-func GetUser(id string) (entity.User, error) {
-	// todo current
-	return entity.User{}, nil
+func DeleteUserByVkUserId(ctx context.Context, vkUserId int64) (bool, error) {
+	const sql = `
+DELETE FROM "user"
+WHERE vk_user_id = $1
+`
+
+	tag, err := db.Pool.Exec(ctx, sql, vkUserId)
+	if err != nil {
+		return false, err
+	}
+
+	return 0 < tag.RowsAffected(), nil
 }
 
-func GetUserIdByVkUserId(vkUserId string) (string, error) {
-	ctx, cancel := context.WithTimeout(
-		context.Background(),
-		3*time.Second,
-	)
-	defer cancel()
+func NewUser(ctx context.Context, vkUserId int64) error {
+	const sql = `
+INSERT INTO "user" (vk_user_id) VALUES ($1)
+`
+	_, err := db.Pool.Exec(ctx, sql, vkUserId)
+	return err
+}
 
-	sql := `
+func GetUserIdByVkUserId(ctx context.Context, vkUserId int64) (string, error) {
+	const sql = `
 SELECT id
 FROM "user"
 WHERE vk_user_id = $1
 `
-	rows, err := db.Pool.Query(
+	var userId string
+
+	err := db.Pool.QueryRow(
 		ctx,
 		sql,
 		vkUserId,
-	)
-	if err != nil {
-		return "", err
-	}
+	).Scan(&userId)
 
-	userId, err := pgx.CollectOneRow(
-		rows,
-		pgx.RowToStructByNameLax[string],
-	)
-	if err != nil {
-		return "", err
-	}
-
-	return userId, nil
+	return userId, err
 }

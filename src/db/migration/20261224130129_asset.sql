@@ -17,6 +17,8 @@ CREATE TABLE asset
 
     user_id UUID NOT NULL REFERENCES "user"(id),
 
+    torrent_id VARCHAR(255) NOT NULL UNIQUE
+
     status asset_status NOT NULL DEFAULT 'bot-downloading',
 
     abs_path TEXT NOT NULL,

@@ -3,13 +3,14 @@ package fixture
 import (
 	"context"
 	"crypto/rand"
-	"crypto/sha256"
 	"fmt"
+	"ymdownloadbot/env"
+	"ymdownloadbot/secure"
 
 	"github.com/jackc/pgx/v5"
 )
 
-func UserToken(count int) ([]string, error) {
+func UserLLMToken(count int) ([]string, error) {
 	if count < 0 {
 		return nil, fmt.Errorf("count cannot be negative")
 	}
@@ -33,28 +34,34 @@ func UserToken(count int) ([]string, error) {
 	}
 
 	for i := 0; i < count; i++ {
-		userID := userIDs[i%len(userIDs)]
+		userId := userIDs[i%len(userIDs)]
 
-		token := make([]byte, 32)
+		rawToken := make([]byte, 32)
 
-		if _, err := rand.Read(token); err != nil {
+		if _, err := rand.Read(rawToken); err != nil {
 			return nil, fmt.Errorf("generate token #%d: %w", i+1, err)
 		}
 
-		tokenHash := sha256.Sum256(token)
+		tokenEncrypted, err := secure.Encrypt(
+			string(rawToken),
+			[]byte(env.V.LLMSecureSecret),
+		)
+		if err != nil {
+			return nil, fmt.Errorf("encrypt token: %w", err)
+		}
 
 		var tokenID string
 
-		err := tx.QueryRow(ctx, `
+		err = tx.QueryRow(ctx, `
 			INSERT INTO user_token (
 				user_id,
-				token_hash
+				token_encrypted
 			)
 			VALUES ($1, $2)
 			RETURNING id
 		`,
-			userID,
-			tokenHash[:],
+			userId,
+			tokenEncrypted[:],
 		).Scan(&tokenID)
 
 		if err != nil {

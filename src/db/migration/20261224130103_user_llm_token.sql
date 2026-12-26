@@ -1,14 +1,12 @@
 -- +goose Up
 
-CREATE TABLE user_token
+CREATE TABLE user_llm_token
 (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
 
     user_id UUID NOT NULL REFERENCES "user"(id) ON DELETE CASCADE,
 
-    -- SHA-256: 32 байта
-    token_hash BYTEA NOT NULL UNIQUE
-        CHECK (OCTET_LENGTH(token_hash) = 32),
+    token_encrypted BYTEA NOT NULL,
 
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ,
@@ -21,15 +19,15 @@ CREATE TABLE user_token
     revoked_at TIMESTAMPTZ
 );
 
-CREATE INDEX user_token_user_id_idx
-    ON user_token (user_id);
+CREATE INDEX user_llm_token_user_id_idx
+    ON user_llm_token (user_id);
 
-CREATE TRIGGER trigger_user_token_set_updated_at
-    BEFORE UPDATE ON user_token
+CREATE TRIGGER trigger_user_llm_token_set_updated_at
+    BEFORE UPDATE ON user_llm_token
     FOR EACH ROW
     EXECUTE FUNCTION set_updated_at();
 
 
 -- +goose Down
 
-DROP TABLE IF EXISTS user_token;
+DROP TABLE IF EXISTS user_llm_token;
