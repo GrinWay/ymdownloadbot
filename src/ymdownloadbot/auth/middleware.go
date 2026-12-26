@@ -5,13 +5,27 @@ import (
 	"net/http"
 	"ymdownloadbot/client"
 	"ymdownloadbot/env"
+	"ymdownloadbot/repo"
 )
 
 func Middleware(ctx context.Context) func(next http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			// todo current where to get llm token
-			LLMToken := r.Header.Get("Authorization")
+			vkUserId := "1"
+
+			userId, err := repo.GetUserIdByVkUserId(vkUserId)
+			if err != nil {
+				w.WriteHeader(http.StatusInternalServerError)
+				return
+			}
+
+			userToken, err := repo.GetUserToken(userId)
+			if err != nil {
+				w.WriteHeader(http.StatusInternalServerError)
+				return
+			}
+			LLMToken := string(userToken.TokenHash)
 
 			if "" == LLMToken {
 				w.WriteHeader(http.StatusUnauthorized)

@@ -3,7 +3,7 @@
 ### Add go dependency
 
 ```cmd
-docker exec -it -u "$(id -u):$(id -g)" -w /app/src/ymdownloadbot ymdownloadbot-app-1 \
+docker exec -it -u "$(id -u):$(id -g)" -e GOCACHE=/tmp/go-build -e GOMODCACHE=/tmp/go-mod -w /app/src/ymdownloadbot ymdownloadbot-app-1 \
   go get github.com/go-chi/chi/v5@v5.5.0
 ```
 
@@ -28,7 +28,7 @@ docker exec -it ymdownloadbot-db-1 \
 
 ```cmd
 docker exec -it ymdownloadbot-db-1 \
-  sh -lc 'psql -U "$POSTGRES_USER" -d app -c "SELECT * FROM users;"'
+  sh -lc 'psql -U "$POSTGRES_USER" -d app -c "SELECT * FROM public.user;"'
 ```
 
 ### Show all db tables
@@ -36,6 +36,18 @@ docker exec -it ymdownloadbot-db-1 \
 ```cmd
 docker exec -it ymdownloadbot-db-1 \
   sh -lc 'psql -U "$POSTGRES_USER" -d app -c "\dt"'
+```
+
+
+## Fixture
+
+```cmd
+docker exec -it -u "$(id -u):$(id -g)" -w /app/src/ymdownloadbot ymdownloadbot-app-1 \
+  sh -c 'goose -dir ../db/migration postgres "postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:${POSTGRES_PORT}/${POSTGRES_DB}?sslmode=disable" reset' \
+&& docker exec -it -u "$(id -u):$(id -g)" -w /app/src/ymdownloadbot ymdownloadbot-app-1 \
+  sh -c 'goose -dir ../db/migration postgres "postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:${POSTGRES_PORT}/${POSTGRES_DB}?sslmode=disable" up' \
+&& docker exec -it -u "$(id -u):$(id -g)" -e GOCACHE=/tmp/go-build -e GOMODCACHE=/tmp/go-mod -w /app/src/ymdownloadbot ymdownloadbot-app-1 \
+  dlv --headless --listen=:40001 --api-version=2 debug ./fixture/command
 ```
 
 
@@ -63,6 +75,13 @@ docker exec -it -u "$(id -u):$(id -g)" -w /app/src/ymdownloadbot ymdownloadbot-a
 ```
 
 ### Down migrations
+
+```cmd
+docker exec -it -u "$(id -u):$(id -g)" -w /app/src/ymdownloadbot ymdownloadbot-app-1 \
+  sh -c 'goose -dir ../db/migration postgres "postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:${POSTGRES_PORT}/${POSTGRES_DB}?sslmode=disable" reset'
+```
+
+### Down last migration
 
 ```cmd
 docker exec -it -u "$(id -u):$(id -g)" -w /app/src/ymdownloadbot ymdownloadbot-app-1 \

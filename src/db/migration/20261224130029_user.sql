@@ -1,10 +1,10 @@
 -- +goose Up
 
-CREATE TABLE users
+CREATE TABLE "user"
 (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
 
-    vk_user_id BIGINT UNIQUE,
+    vk_user_id BIGINT NOT NULL UNIQUE,
     vk_screen_name TEXT,
     vk_first_name TEXT,
     vk_last_name TEXT,
@@ -17,12 +17,12 @@ CREATE TABLE users
     disabled_at TIMESTAMPTZ
 );
 
-CREATE TRIGGER users_set_updated_at
-    BEFORE UPDATE ON users
+CREATE TRIGGER user_set_updated_at
+    BEFORE UPDATE ON "user"
     FOR EACH ROW
     EXECUTE FUNCTION set_updated_at();
 
 
 -- +goose Down
 
-DROP TABLE IF EXISTS users;
+DROP TABLE IF EXISTS "user";

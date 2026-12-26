@@ -3,7 +3,6 @@ package webhook
 import (
 	"context"
 	"fmt"
-	"io"
 	"net/http"
 	"ymdownloadbot/agent"
 	"ymdownloadbot/env"
@@ -13,11 +12,8 @@ func Index(ctx context.Context) func(w http.ResponseWriter, r *http.Request) {
 	return func(w http.ResponseWriter, r *http.Request) {
 		defer r.Body.Close()
 
-		messageBytes, err := io.ReadAll(r.Body)
-		if err != nil {
-			w.WriteHeader(http.StatusExpectationFailed)
-			return
-		}
+		// todo current where to get user prompt
+		messageBytes := "Hi"
 
 		resp, err := agent.Run(
 			ctx,

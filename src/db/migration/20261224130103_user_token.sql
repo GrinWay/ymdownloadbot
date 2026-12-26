@@ -4,7 +4,7 @@ CREATE TABLE user_token
 (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
 
-    user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    user_id UUID NOT NULL REFERENCES "user"(id) ON DELETE CASCADE,
 
     -- SHA-256: 32 байта
     token_hash BYTEA NOT NULL UNIQUE
@@ -12,7 +12,6 @@ CREATE TABLE user_token
 
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ,
-
     last_used_at TIMESTAMPTZ,
 
     -- NULL означает отсутствие срока действия

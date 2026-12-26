@@ -37,9 +37,6 @@ services:
     restart: "no"
 
     env_file:
-      - path: .env
-        required: true
-
       - path: .env.local
         required: true
 
@@ -50,6 +47,7 @@ services:
 
       # Delve доступен только с локальной машины
       - "127.0.0.1:40000:40000"
+      - "127.0.0.1:40001:40001"
 
     # Порты внутри Docker-контейнера
     expose:
@@ -85,9 +83,6 @@ services:
     restart: always
 
     env_file:
-      - path: .env
-        required: true
-
       - path: .env.local
         required: true
 
@@ -120,17 +115,11 @@ services:
     restart: always
 
     env_file:
-      - path: .env
-        required: true
-
       - path: .env.local
         required: true
 
-    expose:
-      - ${POSTGRES_PORT}
-
     volumes:
-      - ./db/volume/:/var/lib/postgresql/data
+      - ./db/volume/:/var/lib/postgresql/
 
     healthcheck:
       test: "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"

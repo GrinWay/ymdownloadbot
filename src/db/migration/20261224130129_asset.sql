@@ -15,7 +15,7 @@ CREATE TABLE asset
 (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
 
-    user_id UUID NOT NULL REFERENCES users (id),
+    user_id UUID NOT NULL REFERENCES "user"(id),
 
     status asset_status NOT NULL DEFAULT 'bot-downloading',
 
