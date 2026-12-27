@@ -7,7 +7,7 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-func User(count int) ([]string, error) {
+func (f *Fixture) User(count int) ([]string, error) {
 	if count < 0 {
 		return nil, fmt.Errorf("count cannot be negative")
 	}
@@ -22,25 +22,19 @@ func User(count int) ([]string, error) {
 	defer tx.Rollback(ctx)
 
 	for i := 0; i < count; i++ {
-		vkUserID := int64(i + 1)
+		vkUserId := int64(i + 1)
 
-		var userID string
-
+		var userId string
 		err := tx.QueryRow(ctx, `
-			INSERT INTO "user" (
-				vk_user_id,
-			)
-			VALUES ($1, $2, $3, $4, $5)
+			INSERT INTO "user" (vk_user_id)
+			VALUES ($1)
 			RETURNING id
-		`,
-			vkUserID,
-		).Scan(&userID)
-
+		`, vkUserId).Scan(&userId)
 		if err != nil {
 			return nil, fmt.Errorf("insert user #%d: %w", i+1, err)
 		}
 
-		ids = append(ids, userID)
+		ids = append(ids, userId)
 	}
 
 	if err := tx.Commit(ctx); err != nil {

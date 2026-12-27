@@ -2,17 +2,17 @@ package env
 
 import (
 	"fmt"
-	"log"
 	"net/url"
 	"time"
 
 	e "github.com/caarlos0/env/v11"
 )
 
-var V envs
-
-type envs struct {
-	ENV string `env:"ENV,required"`
+// Config содержит конфигурацию приложения.
+// Экземпляр Config загружается один раз в main и передаётся через DI.
+type Config struct {
+	ENV  string `env:"ENV,required"`
+	Lang string `env:"APP_LANG,required"`
 
 	HTTPRequestTimeout     time.Duration `env:"HTTP_REQUEST_TIMEOUT,required"`
 	ThrottleBacklogTimeout time.Duration `env:"THROTTLE_BACKLOG_TIMEOUT,required"`
@@ -42,19 +42,16 @@ type envs struct {
 	LLMSysPrompt    string  `env:"LLM_SYS_PROMPT,required"`
 }
 
-func init() {
-	if err := loadEnv(); err != nil {
-		log.Fatal(err)
+// Load загружает конфигурацию из переменных окружения.
+func Load() (Config, error) {
+	envCfg, err := e.ParseAs[Config]()
+	if err != nil {
+		return Config{}, fmt.Errorf("%w: %w", LoadEnvErr, err)
 	}
+
+	return envCfg, nil
 }
 
-func loadEnv() error {
-	var err error
-
-	V, err = e.ParseAs[envs]()
-	if err != nil {
-		return fmt.Errorf("%w: %w", LoadEnvErr, err)
-	}
-
-	return nil
+func DIProvide() (Config, error) {
+	return Load()
 }

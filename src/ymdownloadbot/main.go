@@ -2,93 +2,117 @@ package main
 
 import (
 	"context"
+	"errors"
 	"log"
 	"net/http"
-	"os"
-	"os/signal"
-	"runtime"
+	"time"
+	"ymdownloadbot/contextaware"
+	"ymdownloadbot/logger"
+	"ymdownloadbot/route"
+	"ymdownloadbot/route/v1/asset"
+
+	"ymdownloadbot/agent"
+	"ymdownloadbot/bot"
+	"ymdownloadbot/client"
 	"ymdownloadbot/db"
 	"ymdownloadbot/env"
-	"ymdownloadbot/route/v1/asset"
+	"ymdownloadbot/llm"
+	"ymdownloadbot/llm/tool"
+	"ymdownloadbot/repo"
 	"ymdownloadbot/route/v1/webhook"
 
-	"github.com/go-chi/chi/v5"
-	"github.com/go-chi/chi/v5/middleware"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"go.uber.org/dig"
 )
 
-func runServer(rootCtx context.Context) {
-	router := chi.NewRouter()
-	registerMiddlewares(router)
-	mountRoutes(rootCtx, router)
+func main() {
+	di := dig.New()
 
-	// RUN http
-	go func() {
-		if err := http.ListenAndServe(":80", router); err != nil {
+	providers := []any{
+		env.DIProvide,
+		client.DIProvide,
+		db.DIProvide,
+		repo.DIProvide,
+		bot.DIProvide,
+		llm.DIProvide,
+		tool.DIProvide,
+		agent.DIProvide,
+		contextaware.DIProvide,
+		webhook.DIProvide,
+		asset.DIProvide,
+		route.DIProvide,
+	}
+
+	for _, p := range providers {
+		if err := di.Provide(p); err != nil {
 			log.Fatal(err)
 		}
-	}()
+	}
 
-	// RUN https
-	if err := http.ListenAndServeTLS(
-		":443",
-		"/certs/localhost.crt",
-		"/certs/localhost.key",
-		router,
-	); err != nil {
+	if err := di.Invoke(entrypoint); err != nil && !errors.Is(err, context.Canceled) {
 		log.Fatal(err)
 	}
 }
 
-func main() {
-	defer db.Pool.Close()
+func entrypoint(pool *pgxpool.Pool, rootCtx *contextaware.RootCtx, rootRouter *route.RootRouter) error {
+	defer pool.Close()
+	defer rootCtx.Cancel()
 
-	rootCtx, rootCtxCancel := signal.NotifyContext(
+	httpSrv := &http.Server{
+		Addr:              ":80",
+		Handler:           rootRouter,
+		ReadHeaderTimeout: 10 * time.Second,
+	}
+	httpsSrv := &http.Server{
+		Addr:              ":443",
+		Handler:           rootRouter,
+		ReadHeaderTimeout: 10 * time.Second,
+	}
+
+	serverErrors := make(chan error, 2)
+
+	go func() {
+		err := httpSrv.ListenAndServe()
+		if err != nil && !errors.Is(err, http.ErrServerClosed) {
+			serverErrors <- err
+		}
+	}()
+
+	go func() {
+		err := httpsSrv.ListenAndServeTLS(
+			"/certs/localhost.crt",
+			"/certs/localhost.key",
+		)
+		if err != nil && !errors.Is(err, http.ErrServerClosed) {
+			serverErrors <- err
+		}
+	}()
+
+	var serveErr error
+
+	select {
+	case <-rootCtx.Done():
+	case serveErr = <-serverErrors:
+	}
+
+	shutdownCtx, cancelShutdownCtx := context.WithTimeout(
 		context.Background(),
-		os.Kill,
-		os.Interrupt,
+		10*time.Second,
 	)
-	defer rootCtxCancel()
+	defer cancelShutdownCtx()
 
-	runServer(rootCtx)
-}
+	if err := httpSrv.Shutdown(shutdownCtx); err != nil {
+		logger.LogError(httpSrv.Close())
+		if serveErr == nil {
+			serveErr = err
+		}
+	}
+	if err := httpsSrv.Shutdown(shutdownCtx); err != nil {
+		logger.LogError(httpsSrv.Close())
+		if serveErr == nil {
+			serveErr = err
+		}
+	}
 
-func mountRoutes(ctx context.Context, router *chi.Mux) {
-	router.Mount(
-		"/webhook",
-		webhook.Router(ctx),
-	)
-
-	router.Mount(
-		"/asset",
-		asset.Router(ctx),
-	)
-}
-
-func registerMiddlewares(router *chi.Mux) {
-	// Ограничивает время выполнения запроса
-	router.Use(middleware.Timeout(env.V.HTTPRequestTimeout))
-
-	// Перехватывает panic
-	router.Use(middleware.Recoverer)
-
-	// Запрет кеширования
-	router.Use(middleware.NoCache)
-
-	// Логирует в stdout HTTP-запросы
-	router.Use(middleware.Logger)
-
-	// Максимальное кол-во одновременно выполняемых запросов
-	possibleParallelRequests := runtime.GOMAXPROCS(0)
-	backlogLimit := possibleParallelRequests * env.V.BacklogLimitMultiplier
-	router.Use(middleware.ThrottleBacklog(
-		possibleParallelRequests,
-		backlogLimit,
-		env.V.ThrottleBacklogTimeout,
-	))
-
-	// Создаёт идентификатор запроса, хранит в контексте запроса
-	router.Use(middleware.RequestID)
-
-	// Очищает от лишних / в URL
-	router.Use(middleware.CleanPath)
+	return serveErr
 }

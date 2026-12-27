@@ -3,17 +3,32 @@ package llm
 import (
 	"context"
 	"net/http"
+
 	"ymdownloadbot/client"
 	"ymdownloadbot/env"
 )
 
-func IsValidToken(rawToken string) error {
-	ctx := context.Background()
+type Client struct {
+	env        env.Config
+	httpClient *http.Client
+}
 
+func New(envCfg env.Config, clients *client.Clients) *Client {
+	return &Client{
+		env:        envCfg,
+		httpClient: clients.LLM,
+	}
+}
+
+func DIProvide(envCfg env.Config, clients *client.Clients) *Client {
+	return New(envCfg, clients)
+}
+
+func (c *Client) IsValidToken(ctx context.Context, rawToken string) error {
 	authReq, err := http.NewRequestWithContext(
 		ctx,
 		http.MethodGet,
-		env.V.LLMApiURI.JoinPath("/models").String(),
+		c.env.LLMApiURI.JoinPath("/models").String(),
 		http.NoBody,
 	)
 	if err != nil {
@@ -21,13 +36,14 @@ func IsValidToken(rawToken string) error {
 	}
 
 	authReq.Header.Set("Authorization", "Bearer "+rawToken)
-	resp, err := client.LLM.Do(authReq)
+
+	resp, err := c.httpClient.Do(authReq)
 	if err != nil {
 		return err
 	}
 	defer resp.Body.Close()
 
-	if http.StatusOK != resp.StatusCode {
+	if resp.StatusCode != http.StatusOK {
 		return InvalidLLMTokenErr
 	}
 

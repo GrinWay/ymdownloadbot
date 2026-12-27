@@ -4,21 +4,30 @@ import (
 	"context"
 	"fmt"
 	"math/rand"
-	"ymdownloadbot/db"
+
+	"ymdownloadbot/env"
 
 	"github.com/brianvoe/gofakeit/v7"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-type fakerType struct {
-	fake *gofakeit.Faker
-	db   *pgxpool.Pool
+type Fixture struct {
+	fake            *gofakeit.Faker
+	db              *pgxpool.Pool
+	llmSecureSecret []byte
 }
 
-var f = fakerType{
-	fake: gofakeit.New(rand.Uint64()),
-	db:   db.Pool,
+func New(pool *pgxpool.Pool, envCfg env.Config) *Fixture {
+	return &Fixture{
+		fake:            gofakeit.New(rand.Uint64()),
+		db:              pool,
+		llmSecureSecret: []byte(envCfg.LLMSecureSecret),
+	}
+}
+
+func DIProvide(pool *pgxpool.Pool, envCfg env.Config) *Fixture {
+	return New(pool, envCfg)
 }
 
 func getUserIDs(ctx context.Context, tx pgx.Tx) ([]string, error) {
@@ -32,11 +41,9 @@ func getUserIDs(ctx context.Context, tx pgx.Tx) ([]string, error) {
 
 	for rows.Next() {
 		var id string
-
 		if err := rows.Scan(&id); err != nil {
 			return nil, fmt.Errorf("scan user id: %w", err)
 		}
-
 		ids = append(ids, id)
 	}
 

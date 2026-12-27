@@ -6,14 +6,11 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+// User соответствует таблице "user" из миграции 20261224130029_user.sql.
 type User struct {
 	ID pgtype.UUID `db:"id"`
 
-	VKUserID     *int64  `db:"vk_user_id"`
-	VKScreenName *string `db:"vk_screen_name"`
-	VKFirstName  *string `db:"vk_first_name"`
-	VKLastName   *string `db:"vk_last_name"`
-	VKPhotoURL   *string `db:"vk_photo_url"`
+	VKUserID int64 `db:"vk_user_id"`
 
 	CreatedAt time.Time `db:"created_at"`
 	UpdatedAt time.Time `db:"updated_at"`

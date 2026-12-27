@@ -1,16 +1,13 @@
 package webhook
 
 import (
-	"context"
 	"net/http"
 
 	"github.com/go-chi/chi/v5"
 )
 
-func Router(ctx context.Context) http.Handler {
+func Router(handler *Handler) http.Handler {
 	router := chi.NewRouter()
-
-	router.Post("/", Webhook(ctx))
-
+	router.Post("/", handler.Index)
 	return router
 }

@@ -2,6 +2,8 @@ package agent
 
 import (
 	"context"
+	"net/http"
+
 	"ymdownloadbot/client"
 	"ymdownloadbot/env"
 	"ymdownloadbot/llm/tool"
@@ -9,27 +11,45 @@ import (
 	"github.com/grinway/aicommon"
 )
 
-func Run(
+type Service struct {
+	env               env.Config
+	httpClient        *http.Client
+	deleteCurrentUser *tool.DeleteCurrentUser
+}
+
+func New(envCfg env.Config, clients *client.Clients, deleteCurrentUser *tool.DeleteCurrentUser) *Service {
+	return &Service{
+		env:               envCfg,
+		httpClient:        clients.LLM,
+		deleteCurrentUser: deleteCurrentUser,
+	}
+}
+
+func DIProvide(envCfg env.Config, clients *client.Clients, deleteCurrentUser *tool.DeleteCurrentUser) *Service {
+	return New(envCfg, clients, deleteCurrentUser)
+}
+
+func (s *Service) Run(
 	ctx context.Context,
-	systemPrompt,
+	systemPrompt string,
 	userPrompt string,
 	rawLLMToken string,
 ) (string, error) {
-	agent := new(aicommon.Agent{
-		URL:         env.V.LLMApiURI.JoinPath("/chat/completions").String(),
-		Model:       env.V.LLMModel,
-		Client:      client.LLM,
-		Iterations:  env.V.LLMIterations,
-		Temperature: env.V.LLMTemperature,
-	})
+	llmAgent := &aicommon.Agent{
+		URL:         s.env.LLMApiURI.JoinPath("/chat/completions").String(),
+		Model:       s.env.LLMModel,
+		Client:      s.httpClient,
+		Iterations:  s.env.LLMIterations,
+		Temperature: s.env.LLMTemperature,
+	}
 
-	agent.RegisterRequestProcessors(
+	llmAgent.RegisterRequestProcessors(
 		llmTokenReqProcessor(rawLLMToken),
 	)
 
-	agent.RegisterTools(
-		tool.DeleteCurrentUser{},
+	llmAgent.RegisterTools(
+		s.deleteCurrentUser,
 	)
 
-	return agent.Run(ctx, systemPrompt, userPrompt)
+	return llmAgent.Run(ctx, systemPrompt, userPrompt)
 }

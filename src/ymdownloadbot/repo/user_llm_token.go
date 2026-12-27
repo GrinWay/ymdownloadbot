@@ -2,25 +2,40 @@ package repo
 
 import (
 	"context"
-	"ymdownloadbot/db"
+
 	"ymdownloadbot/entity"
-	"ymdownloadbot/env"
 	"ymdownloadbot/secure"
 
 	"github.com/jackc/pgx/v5"
 )
 
-func GetUserLLMToken(ctx context.Context, userId string) (entity.UserLLMToken, error) {
+// GetUserLLMToken возвращает последний действующий токен пользователя.
+// Схема допускает хранение нескольких токенов на одного пользователя,
+// поэтому нельзя использовать SELECT * WHERE user_id = $1 без ограничения.
+func (r *Repository) GetUserLLMToken(ctx context.Context, userId string) (entity.UserLLMToken, error) {
 	const sql = `
-SELECT *
+SELECT
+    id,
+    user_id,
+    token_encrypted,
+    created_at,
+    updated_at,
+    last_used_at,
+    expires_at,
+    revoked_at
 FROM user_llm_token
 WHERE user_id = $1
+  AND revoked_at IS NULL
+  AND (expires_at IS NULL OR expires_at > NOW())
+ORDER BY created_at DESC
+LIMIT 1
 `
 
-	rows, err := db.Pool.Query(ctx, sql, userId)
+	rows, err := r.pool.Query(ctx, sql, userId)
 	if err != nil {
 		return entity.UserLLMToken{}, err
 	}
+	defer rows.Close()
 
 	userLLMToken, err := pgx.CollectExactlyOneRow(
 		rows,
@@ -33,11 +48,8 @@ WHERE user_id = $1
 	return userLLMToken, nil
 }
 
-func NewUserLLMToken(ctx context.Context, vkUserId int64, rawLLMToken string) error {
-	tokenEncrypted, err := secure.Encrypt(
-		rawLLMToken,
-		[]byte(env.V.LLMSecureSecret),
-	)
+func (r *Repository) NewUserLLMToken(ctx context.Context, vkUserId int64, rawLLMToken string) error {
+	tokenEncrypted, err := secure.Encrypt(rawLLMToken, r.llmSecret)
 	if err != nil {
 		return err
 	}
@@ -46,13 +58,9 @@ func NewUserLLMToken(ctx context.Context, vkUserId int64, rawLLMToken string) er
 INSERT INTO user_llm_token (user_id, token_encrypted)
 SELECT id, $2
 FROM "user"
-WHERE "vk_user_id" = $1
+WHERE vk_user_id = $1
 `
 
-	_, err = db.Pool.Exec(ctx, sql, vkUserId, tokenEncrypted)
-	if err != nil {
-		return err
-	}
-
-	return nil
+	_, err = r.pool.Exec(ctx, sql, vkUserId, tokenEncrypted)
+	return err
 }

@@ -2,7 +2,7 @@
 
 CREATE TABLE user_rutracker_login
 (
-    user_id BIGINT NOT NULL PRIMARY KEY,
+    user_id UUID NOT NULL PRIMARY KEY,
     token   VARCHAR(64) NOT NULL UNIQUE,
 
     CONSTRAINT fk_user_rutracker_login_user
@@ -10,7 +10,6 @@ CREATE TABLE user_rutracker_login
             REFERENCES "user" (id)
             ON DELETE CASCADE
 );
-
 
 -- +goose Down
 

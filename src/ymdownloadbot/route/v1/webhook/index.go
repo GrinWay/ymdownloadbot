@@ -9,12 +9,9 @@ import (
 	"log"
 	"net/http"
 	"strings"
-	"ymdownloadbot/agent"
-	"ymdownloadbot/bot"
+
 	"ymdownloadbot/contextaware"
-	"ymdownloadbot/env"
 	"ymdownloadbot/llm"
-	"ymdownloadbot/repo"
 	"ymdownloadbot/secure"
 	t "ymdownloadbot/translate"
 	"ymdownloadbot/types"
@@ -22,58 +19,63 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-func Webhook(ctx context.Context) func(w http.ResponseWriter, r *http.Request) {
-	return func(w http.ResponseWriter, r *http.Request) {
-		defer r.Body.Close()
-
-		var vkCallback types.VKCallback
-		if err := json.NewDecoder(r.Body).Decode(&vkCallback); err != nil {
-			fmt.Println(err)
-			return
-		}
-
-		w.Header().Set("Content-Type", "text/plain")
-
-		if types.CONFIRMATION == vkCallback.Type {
-			w.Write([]byte(env.V.VkConfirmationCode))
-			return
-		}
-
-		writeOK(w)
-
-		if types.MESSAGE_NEW != vkCallback.Type {
-			return
-		}
-		if !hmac.Equal(
-			[]byte(vkCallback.Secret),
-			[]byte(env.V.VkSecret),
-		) {
-			return
-		}
-		if vkCallback.GroupId != env.V.VkGroupId {
-			return
-		}
-		if "" == vkCallback.EventId {
-			return
-		}
-
-		isNew, err := repo.NewVKCallbackEvent(
-			ctx,
-			vkCallback.EventId,
-		)
+func (h *Handler) Index(w http.ResponseWriter, r *http.Request) {
+	defer func() {
+		err := r.Body.Close()
 		if err != nil {
 			fmt.Println(err)
-			return
 		}
-		if !isNew {
-			return
-		}
+	}()
 
-		go processMessage(ctx, vkCallback)
+	var vkCallback types.VKCallback
+	if err := json.NewDecoder(r.Body).Decode(&vkCallback); err != nil {
+		fmt.Println(err)
+		return
 	}
+
+	w.Header().Set("Content-Type", "text/plain")
+
+	if types.CONFIRMATION == vkCallback.Type {
+		_, _ = w.Write([]byte(h.env.VkConfirmationCode))
+		return
+	}
+
+	writeOK(w)
+
+	if types.MESSAGE_NEW != vkCallback.Type {
+		return
+	}
+	if !hmac.Equal(
+		[]byte(vkCallback.Secret),
+		[]byte(h.env.VkSecret),
+	) {
+		return
+	}
+	if vkCallback.GroupId != h.env.VkGroupId {
+		return
+	}
+	if vkCallback.EventId == "" {
+		return
+	}
+
+	isNew, err := h.repository.NewVKCallbackEvent(
+		h.ctx,
+		vkCallback.EventId,
+	)
+	if err != nil {
+		fmt.Println(err)
+		return
+	}
+	if !isNew {
+		return
+	}
+
+	// Используем rootCtx, а не r.Context(): запрос VK уже завершится,
+	// но обработка сообщения должна продолжиться.
+	go h.processMessage(h.ctx, vkCallback)
 }
 
-func processMessage(ctx context.Context, vkCallback types.VKCallback) {
+func (h *Handler) processMessage(ctx context.Context, vkCallback types.VKCallback) {
 	defer func() {
 		if recovered := recover(); recovered != nil {
 			log.Printf("VK message handler panic: %v", recovered)
@@ -83,42 +85,30 @@ func processMessage(ctx context.Context, vkCallback types.VKCallback) {
 	vkUserId := vkCallback.Object.Message.FromID
 	ctx = contextaware.SetVkUserId(ctx, vkUserId)
 
-	userId, err := repo.GetUserIdByVkUserId(ctx, vkUserId)
+	userId, err := h.repository.GetUserIdByVkUserId(ctx, vkUserId)
 	if errors.Is(pgx.ErrNoRows, err) {
-		if err := repo.NewUser(ctx, vkUserId); err != nil {
+		if err := h.repository.NewUser(ctx, vkUserId); err != nil {
 			return
 		}
-		userId, err = repo.GetUserIdByVkUserId(ctx, vkUserId)
+		userId, err = h.repository.GetUserIdByVkUserId(ctx, vkUserId)
 	}
 	if err != nil {
 		return
 	}
 
-	userLLMToken, err := repo.GetUserLLMToken(ctx, userId)
+	userLLMToken, err := h.repository.GetUserLLMToken(ctx, userId)
 	if errors.Is(pgx.ErrNoRows, err) {
-		if err := tryCreateNewUserLLMTokenFromConversation(ctx, vkCallback); err != nil {
+		if err := h.tryCreateNewUserLLMTokenFromConversation(ctx, vkCallback); err != nil {
 			switch {
 			case errors.Is(err, llm.InvalidLLMTokenErr) ||
 				errors.Is(err, llm.LLMTokenMissErr):
-				bot.Answer(
-					ctx,
-					vkUserId,
-					err.Error(),
-				)
+				h.bot.Answer(ctx, vkUserId, err.Error())
 			default:
 				fmt.Println(err)
-				bot.Answer(
-					ctx,
-					vkUserId,
-					llm.SomethingWentWrongErr.Error(),
-				)
+				h.bot.Answer(ctx, vkUserId, llm.SomethingWentWrongErr.Error())
 			}
 		} else {
-			bot.Answer(
-				ctx,
-				vkUserId,
-				t.LLMTokenSuccessfullySaved,
-			)
+			h.bot.Answer(ctx, vkUserId, t.LLMTokenSuccessfullySaved)
 		}
 		return
 	}
@@ -127,51 +117,38 @@ func processMessage(ctx context.Context, vkCallback types.VKCallback) {
 		return
 	}
 
-	if 0 == len(userLLMToken.TokenEncrypted) {
-		bot.Answer(
-			ctx,
-			vkUserId,
-			llm.LLMTokenMissErr.Error(),
-		)
+	if len(userLLMToken.TokenEncrypted) == 0 {
+		h.bot.Answer(ctx, vkUserId, llm.LLMTokenMissErr.Error())
 		return
 	}
 
 	rawLLMToken, err := secure.Decrypt(
 		userLLMToken.TokenEncrypted,
-		[]byte(env.V.LLMSecureSecret),
+		[]byte(h.env.LLMSecureSecret),
 	)
 	if err != nil {
-		bot.Answer(
-			ctx,
-			vkUserId,
-			llm.SomethingWentWrongErr.Error(),
-		)
+		h.bot.Answer(ctx, vkUserId, llm.SomethingWentWrongErr.Error())
 		return
 	}
 
-	if err := llm.IsValidToken(rawLLMToken); err != nil {
-		bot.Answer(
-			ctx,
-			vkUserId,
-			err.Error(),
-		)
+	if err := h.llm.IsValidToken(ctx, rawLLMToken); err != nil {
+		h.bot.Answer(ctx, vkUserId, err.Error())
 		return
 	}
 
-	agentAnswer(ctx, rawLLMToken, vkCallback)
+	h.agentAnswer(ctx, rawLLMToken, vkCallback)
 }
 
-func agentAnswer(ctx context.Context, rawLLMToken string, vkCallback types.VKCallback) {
-	agentAnswer, err := agent.Run(
+func (h *Handler) agentAnswer(ctx context.Context, rawLLMToken string, vkCallback types.VKCallback) {
+	answer, err := h.agent.Run(
 		ctx,
-		env.V.LLMSysPrompt,
+		h.env.LLMSysPrompt,
 		vkCallback.Object.Message.Text,
 		rawLLMToken,
 	)
-
 	if err != nil {
 		fmt.Println(err)
-		bot.Answer(
+		h.bot.Answer(
 			ctx,
 			vkCallback.Object.Message.FromID,
 			llm.SomethingWentWrongErr.Error(),
@@ -179,26 +156,29 @@ func agentAnswer(ctx context.Context, rawLLMToken string, vkCallback types.VKCal
 		return
 	}
 
-	bot.Answer(
+	h.bot.Answer(
 		ctx,
 		vkCallback.Object.Message.FromID,
-		agentAnswer,
+		answer,
 	)
 }
 
-func tryCreateNewUserLLMTokenFromConversation(ctx context.Context, vkCallback types.VKCallback) error {
+func (h *Handler) tryCreateNewUserLLMTokenFromConversation(
+	ctx context.Context,
+	vkCallback types.VKCallback,
+) error {
 	rawLLMToken := strings.TrimSpace(vkCallback.Object.Message.Text)
 
-	if "" == rawLLMToken {
+	if rawLLMToken == "" {
 		return llm.LLMTokenMissErr
 	}
 
-	if err := llm.IsValidToken(rawLLMToken); err != nil {
+	if err := h.llm.IsValidToken(ctx, rawLLMToken); err != nil {
 		return llm.InvalidLLMTokenErr
 	}
 
 	vkUserId := vkCallback.Object.Message.FromID
-	if err := repo.NewUserLLMToken(ctx, vkUserId, rawLLMToken); err != nil {
+	if err := h.repository.NewUserLLMToken(ctx, vkUserId, rawLLMToken); err != nil {
 		return err
 	}
 

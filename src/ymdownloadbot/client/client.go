@@ -2,13 +2,28 @@ package client
 
 import (
 	"net/http"
+
 	"ymdownloadbot/env"
 )
 
-var LLM = &http.Client{
-	Timeout: env.V.HTTPRequestTimeout,
+// Clients содержит HTTP-клиенты приложения.
+// Разные клиенты нужны, чтобы в будущем их настройки можно было менять независимо.
+type Clients struct {
+	LLM   *http.Client
+	VKBot *http.Client
 }
 
-var VkBot = http.Client{
-	Timeout: env.V.HTTPRequestTimeout,
+func New(envCfg env.Config) *Clients {
+	return &Clients{
+		LLM: &http.Client{
+			Timeout: envCfg.HTTPRequestTimeout,
+		},
+		VKBot: &http.Client{
+			Timeout: envCfg.HTTPRequestTimeout,
+		},
+	}
+}
+
+func DIProvide(envCfg env.Config) *Clients {
+	return New(envCfg)
 }
