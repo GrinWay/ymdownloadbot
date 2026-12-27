@@ -32,6 +32,7 @@ services:
       - --accept-multiclient
       - --log
       - --log-output=rpc,debugger
+      - --output=/tmp/go-debug/ymdownloadbot
       #- --build-flags=-tags=en
       - debug
       - --continue
@@ -40,6 +41,9 @@ services:
     # Для разработки лучше не перезапускать приложение автоматически
     # после ошибки: так проще исследовать причину остановки.
     restart: "no"
+
+    environment:
+      XDG_CONFIG_HOME: /tmp/.config/
 
     env_file:
       - path: .env.local
@@ -69,8 +73,12 @@ services:
 
     volumes:
       - ../../:/app/
-      - ./ymdownloadbot/volume/pkg-mod/:/go/pkg/mod/
+      - ../../downloads/:/downloads/:ro
       - ./ymdownloadbot/volume/tmp-go-build/:/root/.cache/go-build/
+      - ./ymdownloadbot/volume/tmp-go-debug/:/tmp/go-debug/
+      - ./ymdownloadbot/volume/pkg-mod/:/go/pkg/mod/
+      - ./ymdownloadbot/volume/tmp-go/:/tmp/go/
+      - ./ymdownloadbot/volume/tmp-dlv-config/:/tmp/.config/
       # TODO REMOVE
       - /home/aero17xe5/MY/project/go/aicommon/:/aicommon
 
@@ -98,6 +106,8 @@ services:
     environment:
       NODE_ENV: dev
       PORT: 3000
+      SESSION_TTL_MS: "43200000"
+      RUTRACKER_BASE_URL: https://rutracker.org
 
     expose:
       - 3000
@@ -112,6 +122,38 @@ services:
       timeout: 5s
       retries: 5
       start_period: 5s
+
+  qbittorrent:
+
+    image: lscr.io/linuxserver/qbittorrent:5.3.2
+
+    env_file:
+      - path: .env.local
+        required: true
+
+    environment:
+      PUID: "1000"
+      PGID: "1000"
+      TZ: Europe/Helsinki
+      WEBUI_PORT: "8080"
+      TORRENTING_PORT: "6881"
+
+    volumes:
+      - ./qbittorrent/volume/config:/config
+      - ../../downloads/:/downloads/
+
+    ports:
+      # WebUI доступен только локально
+      - "127.0.0.1:8080:8080"
+
+      # BitTorrent
+      - "6881:6881"
+      - "6881:6881/udp"
+
+    expose:
+      - "8080"
+
+    restart: unless-stopped
 
   db:
 

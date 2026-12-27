@@ -28,6 +28,10 @@ type envs struct {
 	RutrackerLogin    string `env:"RUTRACKER_LOGIN,required"`
 	RutrackerPassword string `env:"RUTRACKER_PASSWORD,required"`
 
+	QbittorrentUrl      string `env:"QBITTORRENT_URL,required"`
+	QbittorrentUsername string `env:"QBITTORRENT_USERNAME,required"`
+	QbittorrentPassword string `env:"QBITTORRENT_PASSWORD,required"`
+
 	PostgresURL url.URL `env:"POSTGRES_URL,required"`
 
 	LLMSecureSecret string  `env:"LLM_SECURE_SECRET,required"`

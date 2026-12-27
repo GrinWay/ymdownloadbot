@@ -1,15 +1,20 @@
 {
   "name": "rutrackerapi",
   "version": "1.0.0",
-  "description": "",
+  "private": true,
+  "description": "RuTracker HTTP API",
   "main": "server.js",
   "scripts": {
     "start": "node server.js"
   },
   "dependencies": {
-    "express": "^4.21.0"
+    "axios": "^1.15.2",
+    "express": "^4.22.3",
+    "rutracker-api": "1.1.2"
   },
-  "keywords": [],
-  "author": "",
-  "license": "ISC"
+  "overrides": {
+    "rutracker-api": {
+      "axios": "$axios"
+    }
+  }
 }

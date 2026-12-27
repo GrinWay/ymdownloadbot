@@ -2,10 +2,9 @@ package bot
 
 import (
 	"context"
-	"crypto/rand"
 	"encoding/json"
 	"fmt"
-	"math/big"
+	"math/rand/v2"
 	"net/http"
 	"net/url"
 	"strings"
@@ -19,21 +18,17 @@ func Answer(
 	toId int64,
 	message string,
 ) {
-	randomId, err := rand.Int(
-		rand.Reader,
-		big.NewInt(1<<31-1),
-	)
-	if err != nil {
-		fmt.Println(err)
-	}
-
-	randomId.Add(randomId, big.NewInt(1))
-
 	data := url.Values{}
 	data.Set("access_token", env.V.VkAccessToken)
 	data.Set("v", env.V.VkApiVersion)
 	data.Set("peer_id", fmt.Sprint(toId))
-	data.Set("random_id", randomId.String())
+
+	// Without Sign Bit And With Zero Place
+	maxInt32PositiveNumber := int32(1<<31 - 1)
+
+	// range [1-max)
+	data.Set("random_id", fmt.Sprint(rand.Int32N(maxInt32PositiveNumber)+1))
+
 	data.Set("message", message)
 
 	req, err := http.NewRequestWithContext(
@@ -55,7 +50,12 @@ func Answer(
 	if err != nil {
 		fmt.Println(err)
 	}
-	defer resp.Body.Close()
+	defer func() {
+		err := resp.Body.Close()
+		if err != nil {
+			fmt.Println(err)
+		}
+	}()
 
 	var botAnswer types.BotAnswer
 
